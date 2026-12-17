@@ -12,21 +12,38 @@ def generate_report(
     total_events: int,
     out_dir: str | Path = "report",
 ) -> tuple[Path, Path]:
-    """Write ranked alerts.csv and autoescaped report.html to out_dir."""
+    """Write ranked alerts.csv and autoescaped report.html combining rule and model flags."""
     out_path = Path(out_dir)
     out_path.mkdir(parents=True, exist_ok=True)
 
-    alerts_df = scored_df[scored_df["rule_flag"] == 1].copy()
-    if not alerts_df.empty:
-        alerts_df["status"] = "needs_review"
-        alerts_df["evidence"] = alerts_df["rule_reason"]
-        alerts_df = alerts_df.sort_values(
-            ["failures", "distinct_countries", "window_start"],
-            ascending=[False, False, True],
+    df = scored_df.copy()
+    if "model_flag" not in df.columns:
+        df["model_flag"] = 0
+        df["model_score"] = 0.0
+        df["model_reason"] = ""
+
+    flagged = df[(df["rule_flag"] == 1) | (df["model_flag"] == 1)].copy()
+    if not flagged.empty:
+        flagged["status"] = "needs_review"
+
+        def _combine_detector(row) -> str:
+            if row["rule_flag"] == 1 and row["model_flag"] == 1:
+                return "Rule + Model"
+            return "Rule" if row["rule_flag"] == 1 else "Model"
+
+        def _combine_evidence(row) -> str:
+            parts = [p for p in [row["rule_reason"], row["model_reason"]] if p]
+            return " | ".join(dict.fromkeys(parts))
+
+        flagged["detector"] = flagged.apply(_combine_detector, axis=1)
+        flagged["evidence"] = flagged.apply(_combine_evidence, axis=1)
+        flagged = flagged.sort_values(
+            ["rule_flag", "model_score", "failures"],
+            ascending=[False, True, False],
         )
 
     csv_path = out_path / "alerts.csv"
-    alerts_df.to_csv(csv_path, index=False)
+    flagged.to_csv(csv_path, index=False)
 
     env = Environment(
         loader=FileSystemLoader(str(TEMPLATES_DIR)),
@@ -35,10 +52,10 @@ def generate_report(
     template = env.get_template("report.html")
     html_content = template.render(
         total_events=total_events,
-        total_windows=len(scored_df),
-        alert_count=len(alerts_df),
+        total_windows=len(df),
+        alert_count=len(flagged),
         parse_error_count=len(parse_errors),
-        alerts=alerts_df.to_dict(orient="records"),
+        alerts=flagged.to_dict(orient="records"),
         parse_errors=parse_errors,
     )
 
