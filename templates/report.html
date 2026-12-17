@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>SecureLog AI - Analysis Report</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 2rem; color: #1f2937; }
+    h1, h2 { color: #111827; }
+    .summary { display: flex; gap: 1.5rem; margin-bottom: 1.5rem; }
+    .card { background: #f3f4f6; padding: 1rem 1.5rem; border-radius: 8px; }
+    table { width: 100%; border-collapse: collapse; margin-top: 1rem; font-size: 0.9rem; }
+    th, td { border: 1px solid #d1d5db; padding: 0.5rem 0.75rem; text-align: left; }
+    th { background: #e5e7eb; }
+    .badge { background: #fef3c7; color: #92400e; padding: 0.2rem 0.5rem; border-radius: 4px; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <h1>SecureLog AI — Authentication Analysis Report</h1>
+  <div class="summary">
+    <div class="card"><strong>Valid Events:</strong> {{ total_events }}</div>
+    <div class="card"><strong>Windows Analyzed:</strong> {{ total_windows }}</div>
+    <div class="card"><strong>Flagged (Needs Review):</strong> {{ alert_count }}</div>
+    <div class="card"><strong>Parse Errors:</strong> {{ parse_error_count }}</div>
+  </div>
+
+  <h2>Ranked Alerts (Needs Review)</h2>
+  {% if alerts %}
+  <table>
+    <thead>
+      <tr>
+        <th>Status</th>
+        <th>Window (UTC)</th>
+        <th>Account</th>
+        <th>Failures</th>
+        <th>Successes</th>
+        <th>Countries</th>
+        <th>Sources</th>
+        <th>Evidence</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for a in alerts %}
+      <tr>
+        <td><span class="badge">Needs review</span></td>
+        <td>{{ a.window_start }}</td>
+        <td>{{ a.account }}</td>
+        <td>{{ a.failures }}</td>
+        <td>{{ a.successes }}</td>
+        <td>{{ a.distinct_countries }}</td>
+        <td>{{ a.distinct_sources }}</td>
+        <td>{{ a.evidence }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p>No suspicious windows flagged.</p>
+  {% endif %}
+
+  {% if parse_errors %}
+  <h2>Parser Errors</h2>
+  <ul>
+    {% for err in parse_errors %}
+    <li>Line {{ err.line_number }}: {{ err.reason }}</li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+</body>
+</html>
